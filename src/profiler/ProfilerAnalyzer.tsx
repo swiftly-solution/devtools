@@ -101,9 +101,9 @@ export function ProfilerAnalyzer() {
       <div className="flex min-h-0 flex-1 flex-col">
         {status}
         <div className="flex min-h-0 flex-1 p-4">
-          <FileDrop accept=".pb,.json,application/json,application/octet-stream" onFile={load} className="flex-1 flex-col justify-center gap-2 px-6 text-center">
+          <FileDrop accept=".pb,application/octet-stream" onFile={load} className="flex-1 flex-col justify-center gap-2 px-6 text-center">
             <span className="text-sm text-zinc-300">
-              drop a SwiftlyS2 profile <span className="text-accent">.pb</span> or <span className="text-accent">.json</span> here, or click to choose one
+              drop a SwiftlyS2 profile <span className="text-accent">.pb</span> here, or click to choose one
             </span>
           </FileDrop>
         </div>
@@ -159,7 +159,7 @@ function Workspace({ profile, fileName, onFile, status }: { profile: Profile; fi
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className={`${bar} flex-wrap gap-y-2 py-2`}>
-        <FileDrop accept=".pb,.json,application/json,application/octet-stream" onFile={onFile} className="max-w-72 px-2.5 py-1">
+        <FileDrop accept=".pb,application/octet-stream" onFile={onFile} className="max-w-72 px-2.5 py-1">
           <span className="truncate text-zinc-300" title={`${fileName} · drop or click to open another profile`}>
             {fileName}
           </span>
