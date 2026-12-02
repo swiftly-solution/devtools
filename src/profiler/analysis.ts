@@ -185,7 +185,7 @@ export function treeLane(tree: Tree, key: string, label: string): { lane: Lane; 
       start,
       dur,
       fn: tree.fn,
-      levels: levels.map((l) => Uint32Array.from(l).sort((a, b) => start[a] - start[b])),
+      levels: levels.map((l) => Uint32Array.from(l.sort((a, b) => start[a] - start[b]))),
     },
     extent,
   }

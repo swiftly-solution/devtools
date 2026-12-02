@@ -33,6 +33,30 @@ export interface Profile {
 }
 
 const MAX_DEPTH = 0xffff
+const SORT_RUN = 1 << 26
+
+export function sortIndexes(a: Uint32Array, cmp: (x: number, y: number) => number) {
+  for (let i = 0; i < a.length; i += SORT_RUN) a.subarray(i, i + SORT_RUN).sort(cmp)
+  if (a.length <= SORT_RUN) return
+  let src: Uint32Array = a
+  let dst: Uint32Array = new Uint32Array(a.length)
+  for (let w = SORT_RUN; w < a.length; w *= 2) {
+    for (let lo = 0; lo < a.length; lo += 2 * w) {
+      const mid = Math.min(lo + w, a.length)
+      const hi = Math.min(lo + 2 * w, a.length)
+      let i = lo
+      let j = mid
+      let k = lo
+      while (i < mid && j < hi) dst[k++] = cmp(src[i], src[j]) <= 0 ? src[i++] : src[j++]
+      while (i < mid) dst[k++] = src[i++]
+      while (j < hi) dst[k++] = src[j++]
+    }
+    const t = src
+    src = dst
+    dst = t
+  }
+  if (src !== a) a.set(src)
+}
 
 export function buildModel(b: ProfileBuilder): Profile {
   const n = b.n
@@ -99,7 +123,7 @@ export function buildModel(b: ProfileBuilder): Profile {
 
   for (let t = 0; t < T; t++) {
     const sub = order.subarray(offsets[t], offsets[t + 1])
-    sub.sort((a, c) => start[a] - start[c] || dur[c] - dur[a] || c - a)
+    sortIndexes(sub, (a, c) => start[a] - start[c] || dur[c] - dur[a] || c - a)
 
     let sp = 0
     let maxDepth = 0
