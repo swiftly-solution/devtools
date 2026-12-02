@@ -1,9 +1,23 @@
 import { ProfileBuilder } from './build.ts'
 
-const PROGRESS_STEP = 1 << 22
+const CHUNK = 1 << 26
 
-export function parsePb(b: Uint8Array, progress: (ratio: number) => void): ProfileBuilder {
-  const out = new ProfileBuilder(b.length / 22)
+export async function parsePb(file: Blob, progress: (ratio: number) => void): Promise<ProfileBuilder> {
+  const out = new ProfileBuilder(Math.min(file.size / 22, 1 << 22))
+  let pos = 0
+  while (pos < file.size) {
+    const b = new Uint8Array(await file.slice(pos, pos + CHUNK).arrayBuffer())
+    const last = pos + b.length === file.size
+    const used = parseWindow(b, out, last)
+    if (used === 0 && !last) throw new Error('The .pb file has a record larger than 64 MiB.')
+    pos += used
+    progress(pos / file.size)
+  }
+  if (out.strings.length === 0) out.strings.push('')
+  return out
+}
+
+function parseWindow(b: Uint8Array, out: ProfileBuilder, last: boolean): number {
   const dec = new TextDecoder()
   const n = b.length
   let p = 0
@@ -25,7 +39,10 @@ export function parsePb(b: Uint8Array, progress: (ratio: number) => void): Profi
   const skip = (wire: number) => {
     if (wire === 0) varint()
     else if (wire === 1) p += 8
-    else if (wire === 2) p += varint()
+    else if (wire === 2) {
+      const len = varint()
+      p += len
+    }
     else if (wire === 5) p += 4
     else throw new Error('This is not a SwiftlyS2 .pb profile (unknown wire type).')
   }
@@ -66,8 +83,9 @@ export function parsePb(b: Uint8Array, progress: (ratio: number) => void): Profi
     else if (f === 2) name = v
   }
 
-  let nextProgress = PROGRESS_STEP
   while (p < n) {
+    if (!last && n - p < 20) return p
+    const head = p
     const tag = varint()
     const field = tag >>> 3
     const wire = tag & 7
@@ -78,7 +96,10 @@ export function parsePb(b: Uint8Array, progress: (ratio: number) => void): Profi
     }
     const len = varint()
     const end = p + len
-    if (end > n) throw new Error('The .pb file is truncated.')
+    if (end > n) {
+      if (!last) return head
+      throw new Error('The .pb file is truncated.')
+    }
     if (field === 2) {
       out.strings.push(dec.decode(b.subarray(p, end)))
       p = end
@@ -95,12 +116,7 @@ export function parsePb(b: Uint8Array, progress: (ratio: number) => void): Profi
       fields(end, thread)
       out.setThreadName(tid, name)
     } else p = end
-    if (p >= nextProgress) {
-      progress(p / n)
-      nextProgress = p + PROGRESS_STEP
-    }
   }
-  if (p !== n) throw new Error('The .pb file is truncated.')
-  if (out.strings.length === 0) out.strings.push('')
-  return out
+  if (last && p !== n) throw new Error('The .pb file is truncated.')
+  return p
 }

@@ -9,7 +9,7 @@ onmessage = async (e: MessageEvent<File>) => {
   try {
     const file = e.data
     const progress = (ratio: number) => post({ type: 'progress', stage: 'reading', ratio })
-    const raw = parsePb(new Uint8Array(await file.arrayBuffer()), progress)
+    const raw = await parsePb(file, progress)
     if (raw.n === 0) throw new Error('The profile has no spans.')
     post({ type: 'progress', stage: 'building call tree', ratio: 1 })
     const profile = buildModel(raw)
